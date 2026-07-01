@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>أداة إزالة خلفية الصور</title>
+<style>
+  :root{
+    --paper:#f6f3ec;
+    --ink:#2b2620;
+    --ink-soft:#6b6357;
+    --line:#dcd5c6;
+    --accent:#b5572b;
+    --accent-deep:#8c4220;
+    --card:#fffdf8;
+    --good:#3f6b4f;
+    --bad:#a8412e;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:"Tahoma","Segoe UI",sans-serif;
+    min-height:100vh;
+    padding:32px 16px 80px;
+  }
+  .wrap{max-width:880px;margin:0 auto;}
+
+  header{margin-bottom:28px;text-align:center;}
+  .eyebrow{
+    font-size:13px;letter-spacing:.04em;color:var(--accent-deep);
+    font-weight:700;margin-bottom:6px;
+  }
+  h1{
+    font-family:Georgia,"Times New Roman",serif;
+    font-size:clamp(28px,5vw,40px);
+    margin:0 auto 8px;
+    font-weight:700;
+    color:#8c4220;
+    text-align:center;
+  }
+  .sub{color:var(--ink-soft);font-size:15px;line-height:1.6;max-width:560px;margin:0 auto;}
+
+  .panel{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:22px;
+    margin-bottom:20px;
+    box-shadow:0 1px 0 rgba(0,0,0,.02);
+  }
+  .panel h2{
+    font-size:15px;margin:0 0 14px;color:var(--ink);
+    display:flex;align-items:center;gap:8px;
+  }
+  .panel h2 .tag{
+    font-size:11px;background:var(--accent);color:#fff;
+    border-radius:999px;padding:2px 9px;font-weight:700;
+  }
+
+  /* drop zone */
+  .drop{
+    border:2px dashed var(--line);
+    border-radius:12px;
+    padding:34px 16px;
+    text-align:center;
+    cursor:pointer;
+    transition:border-color .15s,background .15s;
+    color:var(--ink-soft);
+  }
+  .drop:hover,.drop.over{border-color:var(--accent);background:#fbf0e8;}
+  .drop strong{color:var(--ink);}
+  .drop input{display:none;}
+
+  /* controls */
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+  @media (max-width:560px){.grid{grid-template-columns:1fr;}}
+  label.field{display:block;font-size:13px;color:var(--ink-soft);margin-bottom:6px;font-weight:600;}
+  .row{display:flex;align-items:center;gap:10px;}
+  input[type="color"]{
+    width:42px;height:32px;border:1px solid var(--line);border-radius:8px;padding:2px;background:#fff;cursor:pointer;
+  }
+  select{
+    border:1px solid var(--line);border-radius:8px;padding:7px 10px;
+    background:#fff;color:var(--ink);font-size:14px;width:100%;
+  }
+  .unit{font-size:13px;color:var(--ink-soft);min-width:24px;}
+
+  .checkrow{
+    display:flex;align-items:center;gap:8px;
+    background:#fbf0e8;border:1px solid var(--accent);border-radius:8px;padding:10px 14px;
+  }
+  .checkrow input[type="checkbox"]{width:18px;height:18px;accent-color:var(--accent);cursor:pointer;}
+  .checkrow label{font-size:13px;color:var(--accent-deep);font-weight:700;cursor:pointer;}
+
+  /* file list */
+  .files{display:flex;flex-direction:column;gap:0;margin-top:16px;}
+  .file-row{
+    display:flex;align-items:center;gap:12px;
+    padding:10px 0;border-bottom:1px solid var(--line);
+    font-size:13px;
+  }
+  .file-row:last-child{border-bottom:none;}
+  .file-row img{
+    width:46px;height:46px;object-fit:cover;border-radius:8px;border:1px solid var(--line);
+    background-image:
+      linear-gradient(45deg,#eee 25%,transparent 25%),
+      linear-gradient(-45deg,#eee 25%,transparent 25%),
+      linear-gradient(45deg,transparent 75%,#eee 75%),
+      linear-gradient(-45deg,transparent 75%,#eee 75%);
+    background-size:10px 10px;
+    background-position:0 0,0 5px,5px -5px,-5px 0px;
+  }
+  .file-row .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);}
+  .file-row .meta{color:var(--ink-soft);font-size:12px;white-space:nowrap;}
+  .file-row .status{font-size:12px;font-weight:700;white-space:nowrap;min-width:90px;text-align:left;}
+  .status.queued{color:var(--ink-soft);}
+  .status.done{color:var(--good);}
+  .status.error{color:var(--bad);}
+  .status.working{color:var(--accent-deep);}
+  .remove-btn{
+    background:none;border:none;color:var(--ink-soft);cursor:pointer;font-size:16px;line-height:1;padding:4px;
+  }
+  .remove-btn:hover{color:var(--bad);}
+
+  .empty-note{color:var(--ink-soft);font-size:13px;text-align:center;padding:10px 0;}
+
+  /* preview */
+  .preview-wrap{
+    display:flex;justify-content:center;padding:14px;border-radius:12px;
+    background-image:
+      linear-gradient(45deg,#eee 25%,transparent 25%),
+      linear-gradient(-45deg,#eee 25%,transparent 25%),
+      linear-gradient(45deg,transparent 75%,#eee 75%),
+      linear-gradient(-45deg,transparent 75%,#eee 75%);
+    background-size:20px 20px;
+    background-position:0 0,0 10px,10px -10px,-10px 0px;
+    border:1px solid var(--line);
+  }
+  .preview-wrap img{max-width:100%;max-height:320px;border-radius:8px;}
+  .preview-meta{text-align:center;color:var(--ink-soft);font-size:12px;margin-top:8px;}
+
+  /* actions */
+  .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;justify-content:center;}
+  button.btn{
+    border:none;border-radius:10px;padding:11px 20px;font-size:14px;font-weight:700;
+    cursor:pointer;transition:transform .08s,opacity .15s;
+  }
+  button.btn:active{transform:scale(.97);}
+  button.btn:disabled{opacity:.45;cursor:not-allowed;}
+  .btn-primary{background:var(--accent);color:#fff;}
+  .btn-primary:hover:not(:disabled){background:var(--accent-deep);}
+  .btn-ghost{background:transparent;color:var(--ink-soft);border:1px solid var(--line);}
+  .btn-ghost:hover:not(:disabled){border-color:var(--ink-soft);color:var(--ink);}
+  .btn-zip{background:var(--ink);color:#fff;}
+  .btn-zip:hover:not(:disabled){background:#1b1712;}
+
+  .status-line{font-size:13px;color:var(--ink-soft);margin-top:12px;min-height:18px;text-align:center;}
+  .progress-bar{
+    height:6px;background:var(--line);border-radius:999px;overflow:hidden;margin-top:10px;display:none;
+  }
+  .progress-bar > div{height:100%;width:0%;background:var(--accent);transition:width .2s;}
+
+  footer{text-align:center;color:var(--ink-soft);font-size:12px;margin-top:30px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>أداة إزالة خلفية الصور</h1>
+    <p class="sub">أزل خلفية صورك تلقائيًا بالذكاء الاصطناعي مباشرة من المتصفح، بدون رفعها لأي خادم خارجي. اختر استبدالها بخلفية شفافة أو بلون موحّد.</p>
+  </header>
+
+  <!-- رفع الصور -->
+  <div class="panel">
+    <h2><span class="tag">١</span> أضف الصور</h2>
+    <div class="drop" id="drop">
+      <strong>اسحب الصور هنا</strong> أو اضغط للاختيار
+      <div style="margin-top:6px;font-size:12px;font-weight:700;">
+        <span style="color:#a8412e;">JPG</span> ·
+        <span style="color:#2f6fb5;">PNG</span> ·
+        <span style="color:#000000;">WEBP</span>
+      </div>
+      <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp" multiple>
+    </div>
+    <div id="fileList" class="files"></div>
+    <div id="emptyNote" class="empty-note">لم تتم إضافة صور بعد</div>
+  </div>
+
+  <!-- إعدادات الخلفية -->
+  <div class="panel">
+    <h2><span class="tag">٢</span> إعدادات الخلفية والحفظ</h2>
+    <div class="grid">
+      <div>
+        <label class="field">الخلفية الناتجة</label>
+        <select id="bgMode">
+          <option value="transparent">شفافة (PNG)</option>
+          <option value="color">لون موحّد</option>
+        </select>
+      </div>
+      <div id="bgColorField" style="opacity:.4;">
+        <label class="field">لون الخلفية</label>
+        <div class="row">
+          <input type="color" id="bgColor" value="#ffffff" disabled>
+          <select id="colorPreset" disabled>
+            <option value="#ffffff">أبيض</option>
+            <option value="#000000">أسود</option>
+            <option value="custom">مخصّص</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="field">جودة النموذج</label>
+        <select id="modelQuality">
+          <option value="small">سريع (دقّة جيدة)</option>
+          <option value="medium" selected>متوسط (موصى به)</option>
+        </select>
+      </div>
+      <div>
+        <label class="field">صيغة الحفظ</label>
+        <select id="formatSelect">
+          <option value="image/png">PNG (يدعم الشفافية)</option>
+          <option value="image/jpeg">JPG (بدون شفافية — يحتاج لون خلفية)</option>
+        </select>
+      </div>
+    </div>
+
+    <div style="margin-top:16px;">
+      <div class="checkrow">
+        <input type="checkbox" id="downloadOriginalSize">
+        <label for="downloadOriginalSize">حافظ على نفس أبعاد الصورة الأصلية في الناتج</label>
+      </div>
+    </div>
+  </div>
+
+  <!-- المعاينة -->
+  <div class="panel" id="previewPanel" style="display:none;">
+    <h2><span class="tag">٣</span> معاينة سريعة (أول صورة)</h2>
+    <div class="preview-wrap"><img id="previewImg" alt="معاينة"></div>
+    <div class="preview-meta" id="previewMeta">—</div>
+  </div>
+
+  <!-- التنفيذ -->
+  <div class="panel">
+    <h2><span class="tag">٤</span> التنفيذ والتنزيل</h2>
+    <div class="actions">
+      <button class="btn btn-primary" id="processBtn" disabled>إزالة الخلفية من جميع الصور</button>
+      <button class="btn btn-zip" id="zipBtn" disabled>تنزيل الكل (ZIP)</button>
+      <button class="btn btn-ghost" id="clearBtn" disabled>إفراغ القائمة</button>
+    </div>
+    <div class="progress-bar" id="progressBar"><div id="progressFill"></div></div>
+    <div class="status-line" id="statusLine">أضف صورًا للبدء. أول مرة قد تستغرق المعالجة وقتًا أطول لتحميل نموذج الذكاء الاصطناعي (حوالي ٨٠ ميجابايت) — تبقى محفوظة محليًا للمرات القادمة.</div>
+  </div>
+
+  <footer>تتم كل المعالجة محليًا داخل متصفحك — لا تُرفع صورك إلى أي خادم.</footer>
+</div>
+
+<script type="module">
+  // ---- عناصر الصفحة ----
+  var els = {
+    drop: document.getElementById("drop"),
+    input: document.getElementById("fileInput"),
+    fileList: document.getElementById("fileList"),
+    emptyNote: document.getElementById("emptyNote"),
+    bgMode: document.getElementById("bgMode"),
+    bgColorField: document.getElementById("bgColorField"),
+    bgColor: document.getElementById("bgColor"),
+    colorPreset: document.getElementById("colorPreset"),
+    modelQuality: document.getElementById("modelQuality"),
+    formatSelect: document.getElementById("formatSelect"),
+    downloadOriginalSize: document.getElementById("downloadOriginalSize"),
+    previewPanel: document.getElementById("previewPanel"),
+    previewImg: document.getElementById("previewImg"),
+    previewMeta: document.getElementById("previewMeta"),
+    processBtn: document.getElementById("processBtn"),
+    zipBtn: document.getElementById("zipBtn"),
+    clearBtn: document.getElementById("clearBtn"),
+    statusLine: document.getElementById("statusLine"),
+    progressBar: document.getElementById("progressBar"),
+    progressFill: document.getElementById("progressFill")
+  };
+
+  var state = { files: [] };
+  var nextId = 1;
+  var removeBackgroundFn = null; // يُحمَّل عند أول استخدام
+
+  function setStatus(msg){ els.statusLine.textContent = msg; }
+
+  function fmtBytes(n){
+    if(n < 1024) return n + " B";
+    if(n < 1024*1024) return (n/1024).toFixed(1) + " KB";
+    return (n/1024/1024).toFixed(2) + " MB";
+  }
+
+  function baseName(name){
+    return String(name || "image").replace(/\.[a-zA-Z0-9]+$/, "");
+  }
+
+  function extForFormat(format){
+    return format === "image/jpeg" ? "jpg" : "png";
+  }
+
+  // ---- إعدادات لون/شفافية الخلفية ----
+  function syncBgModeUI(){
+    var isColor = els.bgMode.value === "color";
+    els.bgColorField.style.opacity = isColor ? "1" : ".4";
+    els.bgColor.disabled = !isColor;
+    els.colorPreset.disabled = !isColor;
+    // JPG لا يدعم الشفافية، فإن اختار المستخدم JPG نفرض لون خلفية
+    if(els.formatSelect.value === "image/jpeg" && !isColor){
+      els.bgMode.value = "color";
+      els.bgColorField.style.opacity = "1";
+      els.bgColor.disabled = false;
+      els.colorPreset.disabled = false;
+    }
+  }
+  els.bgMode.addEventListener("change", function(){ syncBgModeUI(); schedulePreview(); });
+  els.formatSelect.addEventListener("change", function(){ syncBgModeUI(); schedulePreview(); });
+  els.bgColor.addEventListener("input", function(){
+    els.colorPreset.value = "custom";
+    schedulePreview();
+  });
+  els.colorPreset.addEventListener("change", function(){
+    if(els.colorPreset.value !== "custom"){
+      els.bgColor.value = els.colorPreset.value;
+    }
+    schedulePreview();
+  });
+  els.modelQuality.addEventListener("change", function(){ removeBackgroundFn = null; });
+  syncBgModeUI();
+
+  // ---- إضافة/إزالة الملفات ----
+  function addFiles(fileList){
+    var arr = Array.prototype.slice.call(fileList || []);
+    var allowed = ["image/jpeg","image/png","image/webp"];
+    var added = 0;
+    arr.forEach(function(file){
+      if(allowed.indexOf(file.type) === -1) return;
+      state.files.push({
+        id: nextId++,
+        file: file,
+        url: URL.createObjectURL(file),
+        status: "queued",
+        outBlob: null,
+        outName: "",
+        error: ""
+      });
+      added++;
+    });
+    if(added) setStatus(added + " صورة أُضيفت. اضبط الإعدادات ثم اضغط «إزالة الخلفية من جميع الصور».");
+    renderList();
+  }
+
+  function removeFile(id){
+    var idx = state.files.findIndex(function(f){ return f.id === id; });
+    if(idx === -1) return;
+    URL.revokeObjectURL(state.files[idx].url);
+    state.files.splice(idx,1);
+    renderList();
+  }
+
+  function clearAll(){
+    state.files.forEach(function(f){ URL.revokeObjectURL(f.url); });
+    state.files = [];
+    renderList();
+    setStatus("أضف صورًا للبدء.");
+  }
+
+  function statusLabel(f){
+    if(f.status === "done") return "تمّت ✓";
+    if(f.status === "error") return "خطأ";
+    if(f.status === "working") return "تتم المعالجة…";
+    return "في الانتظار";
+  }
+
+  function renderList(){
+    els.fileList.innerHTML = "";
+    els.emptyNote.style.display = state.files.length ? "none" : "block";
+    state.files.forEach(function(f){
+      var row = document.createElement("div");
+      row.className = "file-row";
+
+      var img = document.createElement("img");
+      img.src = f.outBlob ? URL.createObjectURL(f.outBlob) : f.url;
+      row.appendChild(img);
+
+      var name = document.createElement("span");
+      name.className = "name";
+      name.textContent = f.file.name;
+      row.appendChild(name);
+
+      var meta = document.createElement("span");
+      meta.className = "meta";
+      meta.textContent = fmtBytes(f.file.size) + (f.outBlob ? " ← " + fmtBytes(f.outBlob.size) : "");
+      row.appendChild(meta);
+
+      var status = document.createElement("span");
+      status.className = "status " + f.status;
+      status.textContent = f.error || statusLabel(f);
+      row.appendChild(status);
+
+      var del = document.createElement("button");
+      del.className = "remove-btn";
+      del.textContent = "✕";
+      del.title = "إزالة";
+      del.addEventListener("click", function(){ removeFile(f.id); });
+      row.appendChild(del);
+
+      els.fileList.appendChild(row);
+    });
+    syncButtons();
+    schedulePreview();
+  }
+
+  function syncButtons(){
+    var doneCount = state.files.filter(function(f){ return f.status === "done"; }).length;
+    els.zipBtn.disabled = doneCount < 1;
+    els.processBtn.disabled = state.files.length === 0;
+    els.clearBtn.disabled = state.files.length === 0;
+  }
+
+  function fileToImage(file){
+    return new Promise(function(resolve, reject){
+      var img = new Image();
+      var url = URL.createObjectURL(file);
+      img.onload = function(){ URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = function(){ URL.revokeObjectURL(url); reject(new Error("تعذّرت قراءة الصورة")); };
+      img.src = url;
+    });
+  }
+
+  // ---- تحميل مكتبة إزالة الخلفية (تعمل بالكامل في المتصفح) ----
+  function loadRemoveBackground(){
+    if(removeBackgroundFn) return Promise.resolve(removeBackgroundFn);
+    setStatus("تحميل نموذج الذكاء الاصطناعي لأول مرة، قد يستغرق ذلك دقيقة حسب سرعة الإنترنت…");
+    return import("https://esm.sh/@imgly/background-removal@1.5.7")
+      .then(function(mod){
+        removeBackgroundFn = mod.default || mod.removeBackground;
+        return removeBackgroundFn;
+      })
+      .catch(function(err){
+        console.error("loadRemoveBackground error:", err);
+        var detail = err && err.message ? (" (" + err.message + ")") : "";
+        throw new Error("تعذّر تحميل نموذج إزالة الخلفية — تحقق من الاتصال بالإنترنت" + detail);
+      });
+  }
+
+  // ---- تجهيز الكانفس النهائي (خلفية شفافة/لون + أبعاد) ----
+  function composeOutput(cutoutBlob, originalImg){
+    return new Promise(function(resolve, reject){
+      var cutImg = new Image();
+      var url = URL.createObjectURL(cutoutBlob);
+      cutImg.onload = function(){
+        URL.revokeObjectURL(url);
+        var w = cutImg.naturalWidth, h = cutImg.naturalHeight;
+        if(els.downloadOriginalSize.checked && originalImg){
+          w = originalImg.naturalWidth || w;
+          h = originalImg.naturalHeight || h;
+        }
+        var canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        var ctx = canvas.getContext("2d");
+
+        var bgMode = els.bgMode.value;
+        var format = els.formatSelect.value;
+        if(bgMode === "color" || format === "image/jpeg"){
+          ctx.fillStyle = els.bgColor.value || "#ffffff";
+          ctx.fillRect(0, 0, w, h);
+        }
+        ctx.drawImage(cutImg, 0, 0, w, h);
+        resolve(canvas);
+      };
+      cutImg.onerror = function(){ URL.revokeObjectURL(url); reject(new Error("تعذّر تجهيز الصورة الناتجة")); };
+      cutImg.src = url;
+    });
+  }
+
+  function canvasToBlob(canvas, format, quality){
+    return new Promise(function(resolve, reject){
+      canvas.toBlob(function(blob){
+        if(!blob){ reject(new Error("تعذّر إنشاء الصورة")); return; }
+        resolve(blob);
+      }, format, quality);
+    });
+  }
+
+  function removeBgForItem(item){
+    var quality = els.modelQuality.value === "small" ? "small" : "medium";
+    return Promise.all([
+      loadRemoveBackground().then(function(removeBackground){
+        return removeBackground(item.file, {
+          model: quality,
+          progress: function(key, current, total){
+            if(total > 0){
+              setStatus("تحميل/معالجة: " + key + " (" + Math.round((current/total)*100) + "%)");
+            }
+          }
+        });
+      }),
+      fileToImage(item.file).catch(function(){ return null; })
+    ]).then(function(results){
+      var cutoutBlob = results[0];
+      var originalImg = results[1];
+      return composeOutput(cutoutBlob, originalImg);
+    }).then(function(canvas){
+      var format = els.formatSelect.value;
+      return canvasToBlob(canvas, format, format === "image/jpeg" ? 0.92 : undefined).then(function(blob){
+        return { blob: blob, name: baseName(item.file.name) + "-no-bg." + extForFormat(format) };
+      });
+    });
+  }
+
+  // ---- معاينة مباشرة (بدون إعادة معالجة بالذكاء الاصطناعي تلقائيًا، فقط بعد التنفيذ) ----
+  var previewTimer = null;
+  function schedulePreview(){
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(renderPreview, 80);
+  }
+  function renderPreview(){
+    var first = state.files[0];
+    if(!first || !first.outBlob){
+      els.previewPanel.style.display = "none";
+      return;
+    }
+    els.previewPanel.style.display = "block";
+    var url = URL.createObjectURL(first.outBlob);
+    els.previewImg.src = url;
+    els.previewMeta.textContent = first.file.name + " — تمّت إزالة الخلفية ✓";
+  }
+
+  // ---- المعالجة لكل الصور بالتتابع ----
+  function processAll(){
+    if(!state.files.length) return;
+    els.processBtn.disabled = true;
+    els.progressBar.style.display = "block";
+    var queue = state.files.slice();
+    var i = 0;
+
+    function next(){
+      if(i >= queue.length){
+        els.progressBar.style.display = "none";
+        setStatus("تمّت معالجة جميع الصور. يمكنك تنزيلها كملف ZIP أو لكل صورة على حدة.");
+        els.processBtn.disabled = false;
+        renderList();
+        return;
+      }
+      var item = queue[i];
+      item.status = "working";
+      renderList();
+      setStatus("إزالة الخلفية: " + item.file.name + " (" + (i+1) + "/" + queue.length + ")");
+      els.progressFill.style.width = Math.round((i/queue.length)*100) + "%";
+
+      removeBgForItem(item).then(function(out){
+        item.outBlob = out.blob;
+        item.outName = out.name;
+        item.status = "done";
+      }).catch(function(err){
+        item.status = "error";
+        item.error = err && err.message ? err.message : "فشلت المعالجة";
+      }).then(function(){
+        i++;
+        renderList();
+        setTimeout(next, 0);
+      });
+    }
+    next();
+  }
+
+  function loadJSZip(){
+    if(window.JSZip) return Promise.resolve();
+    return new Promise(function(resolve, reject){
+      var script = document.createElement("script");
+      script.src = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
+      script.onload = function(){ resolve(); };
+      script.onerror = function(){ reject(new Error("تعذّر تحميل مكتبة ZIP — تحقق من الاتصال بالإنترنت")); };
+      document.head.appendChild(script);
+    });
+  }
+
+  function downloadZip(){
+    var ready = state.files.filter(function(f){ return f.status === "done" && f.outBlob; });
+    if(!ready.length) return;
+    els.zipBtn.disabled = true;
+    setStatus("تحضير ملف ZIP…");
+    loadJSZip().then(function(){
+      var zip = new window.JSZip();
+      var used = {};
+      ready.forEach(function(item){
+        var name = item.outName;
+        if(used[name]){
+          used[name]++;
+          var dot = name.lastIndexOf(".");
+          name = name.slice(0, dot) + "-" + used[name] + name.slice(dot);
+        } else {
+          used[name] = 1;
+        }
+        zip.file(name, item.outBlob);
+      });
+      return zip.generateAsync({ type: "blob", compression: "STORE" });
+    }).then(function(blob){
+      var url = URL.createObjectURL(blob);
+      var link = document.createElement("a");
+      link.href = url;
+      link.download = "صور-بدون-خلفية.zip";
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(function(){ URL.revokeObjectURL(url); }, 2000);
+      setStatus("تم تنزيل ملف ZIP بنجاح ✓");
+    }).catch(function(err){
+      setStatus(err && err.message ? err.message : "تعذّر إنشاء ملف ZIP");
+    }).then(function(){
+      syncButtons();
+    });
+  }
+
+  // events
+  els.drop.addEventListener("click", function(){ els.input.click(); });
+  els.input.addEventListener("change", function(){ addFiles(els.input.files); els.input.value=""; });
+
+  ["dragenter","dragover"].forEach(function(evt){
+    els.drop.addEventListener(evt, function(e){
+      e.preventDefault();
+      els.drop.classList.add("over");
+    });
+  });
+  ["dragleave","drop"].forEach(function(evt){
+    els.drop.addEventListener(evt, function(e){
+      e.preventDefault();
+      els.drop.classList.remove("over");
+    });
+  });
+  els.drop.addEventListener("drop", function(e){
+    if(e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files);
+  });
+
+  els.processBtn.addEventListener("click", processAll);
+  els.zipBtn.addEventListener("click", downloadZip);
+  els.clearBtn.addEventListener("click", clearAll);
+
+  renderList();
+</script>
+<style>
+  body{ -webkit-user-select:none; -moz-user-select:none; -ms-user-select:none; user-select:none; }
+  input, textarea, select { -webkit-user-select:text; -moz-user-select:text; user-select:text; }
+</style>
+<script>
+(function(){
+  document.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+  document.addEventListener("keydown", function(e){
+    var k = e.key;
+    if (k === "F12") { e.preventDefault(); return false; }
+    if (e.ctrlKey && e.shiftKey && (k === "I" || k === "i" || k === "J" || k === "j" || k === "C" || k === "c")) { e.preventDefault(); return false; }
+    if (e.ctrlKey && (k === "U" || k === "u")) { e.preventDefault(); return false; }
+    if (e.metaKey && e.altKey && (k === "I" || k === "i" || k === "J" || k === "j")) { e.preventDefault(); return false; }
+  });
+  document.addEventListener("selectstart", function(e){
+    var tag = e.target.tagName;
+    if (tag !== "INPUT" && tag !== "TEXTAREA") e.preventDefault();
+  });
+  document.addEventListener("copy", function(e){
+    var tag = e.target.tagName;
+    if (tag !== "INPUT" && tag !== "TEXTAREA") e.preventDefault();
+  });
+  document.addEventListener("dragstart", function(e){ e.preventDefault(); });
+})();
+</script>
+</body>
+</html>
